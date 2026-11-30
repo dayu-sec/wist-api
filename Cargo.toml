@@ -30,9 +30,7 @@ path = "src/lib.rs"
 # 2026-11-30：自定义采集目录（`WorkSpecSource.suffixes` / `LogsCapabilities.suffixes`）是
 # contracts 的追加内容 —— 联调期整条链走 path；发布顺序 contracts → api/metrics/validate →
 # agentd/gateway，全部上 crates.io 后把下面几行注回 registry。
-# 2026-11-22：contracts 0.14.0 / api 0.13.2 已上 crates.io，patch 保持注释；
-# 留着会让 CI 报 `patch location ... does not contain packages`（siblings 在 CI 上不存在）。
-# E0（`ActionPlanStep.args`）：contracts 0.13 尚未发布，本地联调走 path。
-# 发布完成后注释回去。
-wist-contracts = { path = "../wist-contracts" }
+# 2026-11-30：contracts **0.17.0 已发布**，api 0.16.0 本身也发版完成，patch 切回 registry
+# 并保持注释（留着会让 CI 报 `patch location ... does not contain packages`，siblings 在 CI 上不存在）。
+# wist-contracts = { path = "../wist-contracts" }
 
