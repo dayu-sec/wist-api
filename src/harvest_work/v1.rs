@@ -20,6 +20,8 @@ pub const POLL_WORK_KIND: &str = "poll_harvest_work";
 pub const ACK_WORK_KIND: &str = "ack_harvest_work";
 /// harvest → 网关：上报一次性工作的执行结果。
 pub const REPORT_WORK_RESULT_KIND: &str = "report_harvest_work_result";
+/// harvest → 网关：上报常驻调度的最近状态（上次自动轮次 / 下次定点）。
+pub const REPORT_SCHEDULE_KIND: &str = "report_harvest_schedule";
 /// harvest → 网关：用一次性接入券换客户端证书。
 pub const ENROLL_KIND: &str = "submit_harvest_enrollment";
 /// harvest → 网关：用上一张证书续期。
@@ -405,6 +407,68 @@ pub struct HarvestResultAccepted {
     pub accepted_at: String,
 }
 
+/// 一次**自动轮次**（定时 / 失败重试；不含页面「立即采集」）的结果摘要。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarvestAutoRun {
+    pub started_at: String,
+    pub finished_at: String,
+    /// `succeeded` | `failed`。
+    pub status: String,
+    /// `scheduled` | `retry`。
+    pub trigger: String,
+    /// 人看的说明（失败原因原样带上）。
+    #[serde(default)]
+    pub detail: String,
+}
+
+/// harvest → 网关：上报常驻调度状态。
+///
+/// 独立端点（不往 `work:poll` / `work:ack` 里塞字段）：这两份 v1 报文是
+/// `deny_unknown_fields`，加字段会让旧读取方整份拒收。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportHarvestSchedule {
+    pub api_version: String,
+    pub kind: String,
+    pub worker_id: String,
+    pub instance_id: String,
+    /// 上次自动轮次；从未跑过 / 进程重启后尚未跑时为 `null`（网关保留已记录的上次值）。
+    pub last_auto_run: Option<HarvestAutoRun>,
+    /// 下一轮自动采集时间（含抖动，RFC3339）；未授权 / 暂停 / on_demand 时为 `null`。
+    pub next_run_at: Option<String>,
+    pub reported_at: String,
+}
+
+impl ReportHarvestSchedule {
+    pub fn new(
+        worker_id: impl Into<String>,
+        instance_id: impl Into<String>,
+        last_auto_run: Option<HarvestAutoRun>,
+        next_run_at: Option<String>,
+        reported_at: impl Into<String>,
+    ) -> Self {
+        Self {
+            api_version: API_VERSION.to_string(),
+            kind: REPORT_SCHEDULE_KIND.to_string(),
+            worker_id: worker_id.into(),
+            instance_id: instance_id.into(),
+            last_auto_run,
+            next_run_at,
+            reported_at: reported_at.into(),
+        }
+    }
+}
+
+/// 网关对 [`ReportHarvestSchedule`] 的回应。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarvestScheduleAccepted {
+    /// `accepted` | `unsupported`（客户端本地判定，网关不会返回）。
+    pub status: String,
+    pub accepted_at: String,
+}
+
 // ─────────────────────────── 接入 / 续期 ───────────────────────────
 
 /// harvest → 网关：用一次性接入券换客户端证书。
@@ -670,6 +734,36 @@ mod tests {
         assert_eq!(poll.kind, POLL_WORK_KIND);
         let ack = AckHarvestWork::new("w", "i", "work", 1, "t");
         assert_eq!(ack.kind, ACK_WORK_KIND);
+    }
+
+    #[test]
+    fn schedule_report_round_trips_and_keeps_explicit_nulls() {
+        let report = ReportHarvestSchedule::new(
+            "harvest:tencent-cloud-prod",
+            "hinst-1",
+            Some(HarvestAutoRun {
+                started_at: "2026-12-15T16:30:05Z".to_string(),
+                finished_at: "2026-12-15T16:30:36Z".to_string(),
+                status: "succeeded".to_string(),
+                trigger: "scheduled".to_string(),
+                detail: String::new(),
+            }),
+            Some("2026-12-16T16:31:58Z".to_string()),
+            "2026-12-15T16:30:36Z",
+        );
+        let json = serde_json::to_string(&report).expect("serialize");
+        let decoded: ReportHarvestSchedule = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(decoded, report);
+
+        let empty = ReportHarvestSchedule::new("w", "i", None, None, "t");
+        let value = serde_json::to_value(&empty).expect("value");
+        assert!(value["last_auto_run"].is_null());
+        assert!(value["next_run_at"].is_null());
+
+        let extra = r#"{"api_version":"v1","kind":"report_harvest_schedule",
+            "worker_id":"w","instance_id":"i","last_auto_run":null,
+            "next_run_at":null,"reported_at":"t","extra":1}"#;
+        assert!(serde_json::from_str::<ReportHarvestSchedule>(extra).is_err());
     }
 
     #[test]
