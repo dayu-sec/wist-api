@@ -3,6 +3,16 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.18.0] - 2026-12-15
+
+### 新增
+
+- `harvest_work` 新增 **调度状态上报**（独立端点，不改 v1 既有 `deny_unknown_fields` 报文）：
+  - `REPORT_SCHEDULE_KIND`（`report_harvest_schedule`）、`ReportHarvestSchedule`、
+    `HarvestAutoRun`、`HarvestScheduleAccepted`；
+  - 采集器上报「上次自动轮次结果（定时 / 重试）」与「下次自动采集时间（含抖动）」，
+    供网关页展示自动采集状态。
+
 ## [0.17.0] - 2026-12-13
 
 ### 变更
