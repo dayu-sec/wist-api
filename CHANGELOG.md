@@ -3,6 +3,19 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.19.0] - 2026-12-17
+
+### 变更
+
+- 依赖 `wist-contracts` 0.18 → **0.19**：采集来源 `InternalFlow` 改名 `WatchFlow`
+  （`CollectionSourceKind::WatchFlow`），报文层随之抬版，避免下游同时解析到
+  两份 contracts（类型互不认识）。
+
+### 兼容性
+
+- **破坏性**：`wist-contracts` 0.x 的次版本号视为破坏性变更；下游（网关、agentd）
+  必须同时抬这两个依赖。
+
 ## [0.18.0] - 2026-12-15
 
 ### 新增
