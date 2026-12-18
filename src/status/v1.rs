@@ -7,7 +7,8 @@
 use serde::{Deserialize, Serialize};
 
 use wist_contracts::capability_report::{
-    ExecCapabilities, InvestigationCapabilities, LogsCapabilities,
+    ExecCapabilities, FactExtractionCapabilities, InvestigationCapabilities, LogsCapabilities,
+    SelfCheckCapabilities, WatchFlowCapabilities,
 };
 
 use super::{AgentLocalWork, AgentUplinkState, HostProfile};
@@ -128,6 +129,16 @@ pub struct AgentStatusReport {
     /// （目前没有），宁可让菜单置灰，也不发一条注定失败的调查。
     #[serde(default)]
     pub investigation_capabilities: Option<InvestigationCapabilities>,
+    /// 本机**自检能力**（迁出通道：`diagnose` → `command_kind=diagnose`）。
+    /// `None` = 旧版本 agentd 没报，网关按未知处理（不下发）。
+    #[serde(default)]
+    pub self_check_capabilities: Option<SelfCheckCapabilities>,
+    /// 本机**限时观测能力**（迁出通道：`flow-watch` → `watch_flow`）。
+    #[serde(default)]
+    pub watch_flow_capabilities: Option<WatchFlowCapabilities>,
+    /// 本机**事实抽取能力**（迁出通道：`process` → `extract_fact`）。
+    #[serde(default)]
+    pub fact_extraction_capabilities: Option<FactExtractionCapabilities>,
     /// 本机**执行能力**：注册表里真实存在的 opcode（见 agentd `exec::opcode::capabilities()`）。
     ///
     /// `None` = 旧版本 agentd 没报：网关按「未知」处理，**不发**需要这些 opcode 的计划。
@@ -245,6 +256,12 @@ pub mod command_kind {
     /// 与 `investigate` 一样是**一次性动作**；结果与证据落在 agentd 本地，
     /// 命令 ack 只回「已入队 / 被拒」与原因码。
     pub const ACTION_PLAN: &str = "action_plan";
+    /// agent 自身诊断（迁出自 `investigate topic=diagnose`）：固定检查集，复用 `doctor`。
+    pub const DIAGNOSE: &str = wist_contracts::agent_channel::SELF_CHECK_COMMAND_KIND;
+    /// 限时流量观测（迁出自 `investigate topic=flow-watch`）：带 `expires_at` 的临时 WatchFlow 会话。
+    pub const WATCH_FLOW: &str = wist_contracts::agent_channel::WATCH_FLOW_COMMAND_KIND;
+    /// 结构化事实抽取（迁出自 `investigate topic=process`）：产出 `ExtendedFact`。
+    pub const EXTRACT_FACT: &str = wist_contracts::agent_channel::FACT_EXTRACT_COMMAND_KIND;
 }
 
 /// `refresh` 命令的可刷新来源词表（[`RefreshParams::what`] 的取值）。
@@ -473,6 +490,52 @@ mod tests {
         assert!(serde_json::from_str::<AgentStatusReport>(drifted).is_err());
     }
 
+    /// 迁出通道的能力桶与同族一致：可选、缺省不报、出现则如实解码。
+    #[test]
+    fn migrated_channel_capabilities_are_optional_and_round_trip() {
+        let legacy = r#"{"agent_id":"a","instance_id":"i","version":"0.1.0"}"#;
+        let report: AgentStatusReport = serde_json::from_str(legacy).expect("decode");
+        assert!(report.self_check_capabilities.is_none());
+        assert!(report.watch_flow_capabilities.is_none());
+        assert!(report.fact_extraction_capabilities.is_none());
+
+        let json = r#"{"agent_id":"a","instance_id":"i","version":"0.20.0",
+            "self_check_capabilities":{"supported":true},
+            "watch_flow_capabilities":{"supported":true,"platforms":["linux"]},
+            "fact_extraction_capabilities":{"fact_kinds":["process"],"privileged":true}}"#;
+        let report: AgentStatusReport = serde_json::from_str(json).expect("decode");
+        assert!(
+            report
+                .self_check_capabilities
+                .as_ref()
+                .expect("self check")
+                .supported
+        );
+        assert!(
+            report
+                .watch_flow_capabilities
+                .as_ref()
+                .expect("watch flow")
+                .supported
+        );
+        assert_eq!(
+            report
+                .fact_extraction_capabilities
+                .as_ref()
+                .expect("fact extraction")
+                .fact_kinds,
+            vec!["process"]
+        );
+
+        let encoded = serde_json::to_string(&report).expect("encode");
+        let back: AgentStatusReport = serde_json::from_str(&encoded).expect("decode");
+        assert_eq!(back, report);
+
+        let drifted = r#"{"agent_id":"a","instance_id":"i","version":"v",
+            "self_check_capabilities":{"supported":true,"nope":1}}"#;
+        assert!(serde_json::from_str::<AgentStatusReport>(drifted).is_err());
+    }
+
     /// 命令 kind 与 `refresh` 的目标都是**跨版本协议词**：网关按字面量分支，
     /// 旧 agent 不认识就回 `unsupported`。改值只能靠这类断言发现。
     #[test]
@@ -483,6 +546,9 @@ mod tests {
         assert_eq!(command_kind::INVESTIGATE, "investigate");
         assert_eq!(command_kind::REFRESH, "refresh");
         assert_eq!(command_kind::ACTION_PLAN, "action_plan");
+        assert_eq!(command_kind::DIAGNOSE, "diagnose");
+        assert_eq!(command_kind::WATCH_FLOW, "watch_flow");
+        assert_eq!(command_kind::EXTRACT_FACT, "extract_fact");
 
         assert_eq!(refresh_what::FACTS, "facts");
         assert_eq!(refresh_what::POLICIES, "policies");

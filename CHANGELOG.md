@@ -3,6 +3,23 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.20.0] - 2026-12-18
+
+### 新增
+
+- 迁出通道能力上报字段（可选，缺省不报）：`self_check_capabilities` /
+  `watch_flow_capabilities` / `fact_extraction_capabilities`。
+- 命令种类常量：`diagnose`（自检）、`watch_flow`（限时观测）、
+  `extract_fact`（事实抽取）。
+
+### 变更
+
+- 依赖 `wist-contracts` 0.19 → **0.20**（调查题面注册表与迁出通道契约）。
+
+### 兼容性
+
+- 能力字段为加性变更，旧端按缺省值解析；下游需同步使用 contracts 0.20。
+
 ## [0.19.0] - 2026-12-17
 
 ### 变更
