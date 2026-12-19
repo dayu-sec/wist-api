@@ -3,6 +3,18 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.22.0] - 2026-12-19
+
+### 变更
+
+- 依赖 `wist-contracts` 0.21 → **0.22**（采集正交化 P1/P2 契约补强：选中来源审计、
+  执行形态/目标寻址模式闭集与来源参数 schema）。
+- 采集相关 wire 注释对齐 D12 术语（`harvest` 的 `assets` 与 `family` 不混同采集面闭集）。
+
+### 兼容性
+
+- 消费方需同步使用 `wist-contracts` 0.22；下发给 agentd 的 `WorkGrant` 线格式不变。
+
 ## [0.21.0] - 2026-12-19
 
 ### 变更
