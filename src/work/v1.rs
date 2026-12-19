@@ -25,7 +25,13 @@ pub const REPORT_WORK_RESULT_KIND: &str = "report_work_result";
 pub struct WorkGrant {
     pub agent_id: String,
     /// 每个面一条。
-    #[serde(default)]
+    ///
+    /// 序列化走 [`wist_contracts::work::serialize_standing_works_wire`]：裁掉
+    /// 仅网关内部使用的 `grant_origin` / `spec_origin`，保持与旧 agentd 的线格式兼容。
+    #[serde(
+        default,
+        serialize_with = "wist_contracts::work::serialize_standing_works_wire"
+    )]
     pub standing: Vec<StandingWork>,
     #[serde(default)]
     pub one_shot: Vec<OneShotWork>,
@@ -128,6 +134,8 @@ mod tests {
             plan_version: 2,
             effective_from: "2026-09-23T00:00:00Z".to_string(),
             status: "active".to_string(),
+            grant_origin: String::new(),
+            spec_origin: String::new(),
             updated_by: "admin".to_string(),
             updated_at: "2026-09-23T00:00:00Z".to_string(),
         }

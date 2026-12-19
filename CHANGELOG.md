@@ -3,6 +3,19 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.21.0] - 2026-12-19
+
+### 变更
+
+- `WorkGrant.standing` 下发时使用 `wist_contracts::work::serialize_standing_works_wire` 投影，
+  裁掉网关内部字段 `grant_origin` / `spec_origin`，保持与旧 agentd 的线格式兼容；
+  独立序列化（存储/导出）仍保留这两个字段。
+- 依赖 `wist-contracts` 0.20 → **0.21**（采集正交化契约与闭集校验）。
+
+### 兼容性
+
+- 下发给 agentd 的 `WorkGrant` 线格式不变；消费方需同步使用 `wist-contracts` 0.21。
+
 ## [0.20.0] - 2026-12-18
 
 ### 新增

@@ -315,6 +315,39 @@ fn uplink_seam_wire_contract() {
 }
 
 #[test]
+fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
+    let mut grant: work::WorkGrant = serde_json::from_str(WORK_GRANT).expect("decode grant");
+    grant.standing.push(wist_contracts::work::StandingWork {
+        work_id: "w".to_string(),
+        agent_id: "agent-1".to_string(),
+        family: "HostMetrics".to_string(),
+        spec: "{}".to_string(),
+        catalog_version: 1,
+        proposal_id: None,
+        plan_version: 1,
+        effective_from: "t".to_string(),
+        status: "active".to_string(),
+        grant_origin: "auto_baseline".to_string(),
+        spec_origin: "host_config".to_string(),
+        updated_by: "auto:baseline".to_string(),
+        updated_at: "t".to_string(),
+    });
+    let value = serde_json::to_value(&grant).expect("serialize grant");
+    let entry = &value["standing"][0];
+    assert!(entry.get("grant_origin").is_none(), "{entry}");
+    assert!(entry.get("spec_origin").is_none(), "{entry}");
+    assert_eq!(entry["proposal_id"], Value::Null, "{entry}");
+    // 独立序列化（存储/导出）保留内部字段，不再静默丢字段。
+    let standalone = serde_json::to_value(&grant.standing[0]).expect("serialize standing");
+    assert_eq!(standalone["grant_origin"], "auto_baseline");
+    assert_eq!(standalone["spec_origin"], "host_config");
+    // 线上投影再解码回旧字段兼容形状。
+    let back: work::WorkGrant = serde_json::from_value(value).expect("re-decode grant");
+    assert!(back.standing[0].grant_origin.is_empty());
+    assert!(back.standing[0].spec_origin.is_empty());
+}
+
+#[test]
 fn work_seam_wire_contract() {
     assert_keys::<work::PollWork>(
         POLL_WORK,
