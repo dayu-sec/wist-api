@@ -108,14 +108,18 @@ pub struct AgentStatusReport {
     /// `None` = 老版本 agentd 没带 —— 落库后保持上一次的值（与 `local_work` / `uplink_state` 同口径）。
     #[serde(default)]
     pub machine_profile: Option<HostProfile>,
-    /// 本机**能承接的日志形态 / 导出器**（D7 能力协商）。
+    /// 本机**采集能力清单**（D7 文件/导出器能力，D3 `content_kinds`、D5
+    /// `work_spec_schema_versions` 也复用本字段承载）。
+    ///
+    /// 字段名沿用 v1 的 `logs_capabilities`（线上兼容，不改名）；它现在覆盖日志 / 指标 /
+    /// 流记录三类内容形态与 WorkSpec schema 版本协商，语义不再限于“日志形态”。
     ///
     /// 为什么要 agent 报、而不是网关按 `version` 推：版本号只能回答“新旧”，回答不了
     /// “这一版在**这个环境**里真能不能采”（导出器依赖的二进制可能没装、单层 glob 支持是
     /// 一个具体能力而不是一个版本）。而回滚场景里最容易出错的就是“新目录 + 回滚后的 agent” ——
     /// 网关必须看**它自己说了什么**。
     ///
-    /// `None` = 旧版本 agentd 没报：网关按“未知”处理 —— 依赖新能力（glob / 新导出器）的单元
+    /// `None` = 旧版本 agentd 没报：网关按“未知”处理 —— 依赖新能力的单元
     /// **不算可采**，宁可少派也不派下去报 unsupported。
     #[serde(default)]
     pub logs_capabilities: Option<LogsCapabilities>,

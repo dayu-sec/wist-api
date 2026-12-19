@@ -12,8 +12,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use wist_api::{
-    action_plan, action_result, discovery_policies, enrollment, facts, metrics_labels, status,
-    uplink, work,
+    action_plan, action_result, discovery_policies, discovery_snapshot, enrollment, facts,
+    harvest_work, metrics_labels, status, uplink, work,
 };
 
 /// 黄金样例 → 类型 → 再编码 → 再解码：必须得到同一个值（形状稳定，且能两侧互认）。
@@ -161,6 +161,14 @@ const CREDENTIAL_RENEWAL: &str = r#"{"api_version":"v1","kind":"renew_agent_cred
     "agent_id":"agent-1","instance_id":"inst-1","credential_request":"cr",
     "certificate_signing_request":"csr","requested_at":"2026-09-27T00:00:00Z"}"#;
 
+const POLL_DISCOVERY_SNAPSHOT: &str = r#"{"api_version":"v1","kind":"poll_discovery_snapshot",
+    "agent_id":"agent-1","instance_id":"inst-1","requested_at":"2026-09-27T00:00:00Z"}"#;
+const DISCOVERY_SNAPSHOT_GRANT: &str = r#"{"enabled":true,"interval_seconds":300,"source":"agent","granted_at":"2026-09-27T00:00:00Z"}"#;
+
+const POLL_HARVEST_WORK: &str = r#"{"api_version":"v1","kind":"poll_harvest_work",
+    "worker_id":"harvest:src-1","instance_id":"inst-1","last_seen_sequence":0,
+    "wait_ms":0,"requested_at":"2026-09-27T00:00:00Z"}"#;
+
 // ── 1. envelope kind：线上契约，改名即断 ──────────────────────────────────
 
 #[test]
@@ -195,6 +203,25 @@ fn envelope_kinds_are_stable() {
             discovery_policies::POLL_DISCOVERY_POLICIES_KIND,
             "poll_discovery_policies",
         ),
+        (
+            discovery_snapshot::POLL_DISCOVERY_SNAPSHOT_KIND,
+            "poll_discovery_snapshot",
+        ),
+        (harvest_work::POLL_WORK_KIND, "poll_harvest_work"),
+        (harvest_work::ACK_WORK_KIND, "ack_harvest_work"),
+        (
+            harvest_work::REPORT_WORK_RESULT_KIND,
+            "report_harvest_work_result",
+        ),
+        (
+            harvest_work::REPORT_SCHEDULE_KIND,
+            "report_harvest_schedule",
+        ),
+        (harvest_work::ENROLL_KIND, "submit_harvest_enrollment"),
+        (
+            harvest_work::RENEW_CERTIFICATE_KIND,
+            "renew_harvest_certificate",
+        ),
     ];
     for (actual, expected) in kinds {
         assert_eq!(actual, expected, "envelope kind 是线上契约，不能改名");
@@ -220,6 +247,8 @@ fn seam_versions_are_v1() {
         ("action_result", action_result::CURRENT),
         ("facts", facts::CURRENT),
         ("discovery_policies", discovery_policies::CURRENT),
+        ("discovery_snapshot", discovery_snapshot::CURRENT),
+        ("harvest_work", harvest_work::CURRENT),
         ("metrics_labels", metrics_labels::CURRENT),
     ] {
         assert_eq!(
@@ -237,10 +266,46 @@ fn seam_versions_are_v1() {
     assert_eq!(action_result::v1::API_VERSION, "v1");
     assert_eq!(facts::v1::API_VERSION, "v1");
     assert_eq!(discovery_policies::v1::API_VERSION, "v1");
+    assert_eq!(discovery_snapshot::v1::API_VERSION, "v1");
+    assert_eq!(harvest_work::v1::API_VERSION, "v1");
     assert_eq!(metrics_labels::v1::API_VERSION, "v1");
 }
 
 // ── 3. 各 seam 的字段集 + 兼容策略 ───────────────────────────────────────
+
+#[test]
+fn discovery_snapshot_and_harvest_seam_wire_contracts() {
+    assert_keys::<discovery_snapshot::PollDiscoverySnapshot>(
+        POLL_DISCOVERY_SNAPSHOT,
+        &[
+            "agent_id",
+            "api_version",
+            "instance_id",
+            "kind",
+            "requested_at",
+        ],
+    );
+    rejects_unknown::<discovery_snapshot::PollDiscoverySnapshot>(POLL_DISCOVERY_SNAPSHOT);
+    assert_keys::<discovery_snapshot::DiscoverySnapshotGrant>(
+        DISCOVERY_SNAPSHOT_GRANT,
+        &["enabled", "granted_at", "interval_seconds", "source"],
+    );
+    rejects_unknown::<discovery_snapshot::DiscoverySnapshotGrant>(DISCOVERY_SNAPSHOT_GRANT);
+
+    assert_keys::<harvest_work::PollHarvestWork>(
+        POLL_HARVEST_WORK,
+        &[
+            "api_version",
+            "instance_id",
+            "kind",
+            "last_seen_sequence",
+            "requested_at",
+            "wait_ms",
+            "worker_id",
+        ],
+    );
+    rejects_unknown::<harvest_work::PollHarvestWork>(POLL_HARVEST_WORK);
+}
 
 #[test]
 fn status_seam_wire_contract() {
@@ -315,6 +380,64 @@ fn uplink_seam_wire_contract() {
 }
 
 #[test]
+fn status_seam_carries_collection_orthogonalization_fields() {
+    let golden = r#"{
+        "agent_id":"agent-1","instance_id":"inst-1","version":"0.21.0",
+        "logs_capabilities":{
+            "file_inputs":["glob"],
+            "content_kinds":["Logs","Metrics","FlowRecords"],
+            "work_spec_schema_versions":["v1","v2"]
+        },
+        "local_work":{
+            "recorded_at":"2026-12-19T00:00:00Z","gateway_sequence":7,
+            "standing":[{
+                "work_id":"work-1","family":"SystemLogs","status":"active",
+                "plan_version":2,"acknowledged_version":2,"effective_from":"2026-12-19T00:00:00Z",
+                "tasks":[],
+                "collection":{
+                    "prerequisites":"ready","result":"partial",
+                    "reasons":[{"kind":"truncated","subject":"input","detail":"line too long"}],
+                    "observed_at":"2026-12-19T00:00:02Z","status":"degraded","detail":"1 target failed",
+                    "targets":[{"target_ref":"pg:127.0.0.1:5432","resource_ref":"pg","status":"succeeded"}]
+                }
+            }],
+            "one_shot":[],"local_inputs":[],"metrics_interval_seconds":15
+        }
+    }"#;
+    let report: status::AgentStatusReport =
+        serde_json::from_str(golden).expect("decode collection status report");
+    let capabilities = report.logs_capabilities.as_ref().expect("capabilities");
+    assert_eq!(
+        capabilities.content_kinds,
+        vec![
+            "Logs".to_string(),
+            "Metrics".to_string(),
+            "FlowRecords".to_string()
+        ]
+    );
+    assert_eq!(
+        capabilities.work_spec_schema_versions,
+        vec!["v1".to_string(), "v2".to_string()]
+    );
+    let collection = report.local_work.as_ref().expect("local work").standing[0]
+        .collection
+        .as_ref()
+        .expect("collection");
+    assert_eq!(collection.result, "partial");
+    assert_eq!(collection.targets.len(), 1);
+    assert_eq!(collection.targets[0].target_ref, "pg:127.0.0.1:5432");
+    assert_eq!(collection.targets[0].status, "succeeded");
+
+    // 嵌套字段同样受 `deny_unknown_fields` 保护。
+    let mut value: Value = serde_json::from_str(golden).expect("golden json");
+    value["logs_capabilities"]
+        .as_object_mut()
+        .expect("capabilities object")
+        .insert("__unknown_field__".to_string(), json!(1));
+    assert!(serde_json::from_value::<status::AgentStatusReport>(value).is_err());
+}
+
+#[test]
 fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
     let mut grant: work::WorkGrant = serde_json::from_str(WORK_GRANT).expect("decode grant");
     grant.standing.push(wist_contracts::work::StandingWork {
@@ -337,6 +460,30 @@ fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
     assert!(entry.get("grant_origin").is_none(), "{entry}");
     assert!(entry.get("spec_origin").is_none(), "{entry}");
     assert_eq!(entry["proposal_id"], Value::Null, "{entry}");
+    let mut keys: Vec<&str> = entry
+        .as_object()
+        .expect("standing object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "agent_id",
+            "catalog_version",
+            "effective_from",
+            "family",
+            "plan_version",
+            "proposal_id",
+            "spec",
+            "status",
+            "updated_at",
+            "updated_by",
+            "work_id",
+        ],
+        "线格式必须只包含旧 StandingWork 字段"
+    );
     // 独立序列化（存储/导出）保留内部字段，不再静默丢字段。
     let standalone = serde_json::to_value(&grant.standing[0]).expect("serialize standing");
     assert_eq!(standalone["grant_origin"], "auto_baseline");

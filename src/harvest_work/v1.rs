@@ -27,7 +27,10 @@ pub const ENROLL_KIND: &str = "submit_harvest_enrollment";
 /// harvest → 网关：用上一张证书续期。
 pub const RENEW_CERTIFICATE_KIND: &str = "renew_harvest_certificate";
 
-/// standing 工作唯一的 family（本期）。
+/// harvest standing 工作唯一的 `family`（本期）。
+///
+/// 按 D12，`family=inventory` 不进入采集面 `CollectionFamily` 闭集；
+/// harvest 与采集走独立通道，只共享投递信封形态。
 pub const FAMILY_INVENTORY: &str = "inventory";
 
 // ─────────────────────────── 工作参数（spec） ───────────────────────────
@@ -62,7 +65,9 @@ impl HarvestSpec {
         !self.cadence.is_on_demand()
     }
 
-    /// 采集面是否为空。
+    /// `assets`（asset selector）是否为空。
+    ///
+    /// 按 D12，harvest 的 `assets` 是 asset selector，不是采集面（`CollectionFamily`）选择。
     pub fn collects_nothing(&self) -> bool {
         self.assets.is_empty()
     }
