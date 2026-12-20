@@ -446,7 +446,6 @@ fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
         family: "HostMetrics".to_string(),
         spec: "{}".to_string(),
         catalog_version: 1,
-        proposal_id: None,
         plan_version: 1,
         effective_from: "t".to_string(),
         status: "active".to_string(),
@@ -459,7 +458,7 @@ fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
     let entry = &value["standing"][0];
     assert!(entry.get("grant_origin").is_none(), "{entry}");
     assert!(entry.get("spec_origin").is_none(), "{entry}");
-    assert_eq!(entry["proposal_id"], Value::Null, "{entry}");
+    assert!(entry.get("proposal_id").is_none(), "{entry}");
     let mut keys: Vec<&str> = entry
         .as_object()
         .expect("standing object")
@@ -475,7 +474,6 @@ fn work_grant_wire_projection_omits_gateway_only_standing_fields() {
             "effective_from",
             "family",
             "plan_version",
-            "proposal_id",
             "spec",
             "status",
             "updated_at",

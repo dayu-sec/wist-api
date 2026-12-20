@@ -3,6 +3,18 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.23.0] - 2026-12-20
+
+### 变更
+
+- 依赖 `wist-contracts` 0.22 → **0.23**（采集敏感度 v3 契约与结果/授权模型收尾）。
+- `WorkGrant.standing` 下发的 `StandingWork` 删除 `proposal_id` 字段；
+  云资产 `StandingHarvestWork` 同步删除 `proposal_id`。
+
+### 兼容性
+
+- **破坏性**（0.x 次版本）：消费方需同步升级 `wist-contracts` 0.23 并去掉 `proposal_id` 字段访问。
+
 ## [0.22.0] - 2026-12-19
 
 ### 变更

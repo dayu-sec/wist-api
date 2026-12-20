@@ -178,9 +178,6 @@ pub struct StandingHarvestWork {
     /// 工作按哪一版采集目录展开。本期恒为 `0`（D3：目录化留到 P3）。
     #[serde(default)]
     pub catalog_version: i64,
-    /// 生效依据：指向已批准的提案；人工直填时为 `null`（D3）。
-    #[serde(default)]
-    pub proposal_id: Option<String>,
     /// 期望版本：网关每次改动 +1；harvest 回报实际版本，与它比对即得漂移。
     pub plan_version: i64,
     pub effective_from: String,
@@ -648,7 +645,6 @@ mod tests {
                 family: FAMILY_INVENTORY.to_string(),
                 spec: spec(),
                 catalog_version: 0,
-                proposal_id: None,
                 plan_version: 3,
                 effective_from: "2026-11-14T00:00:00Z".to_string(),
                 status: STATUS_ACTIVE.to_string(),

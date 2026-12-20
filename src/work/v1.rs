@@ -130,7 +130,6 @@ mod tests {
             family: "LoginSession".to_string(),
             spec: "unit-a,unit-b".to_string(),
             catalog_version: 1,
-            proposal_id: None,
             plan_version: 2,
             effective_from: "2026-09-23T00:00:00Z".to_string(),
             status: "active".to_string(),
