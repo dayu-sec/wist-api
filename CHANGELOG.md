@@ -3,6 +3,17 @@
 本文件记录 `wist-api` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.25.0] - 2026-12-28
+
+### 变更
+
+- 依赖 `wist-contracts` 0.24 → **0.25**（暴露面扩展事实 `wist.extfact.exposure/v2`：
+  逐端口灯塔侧网段与方向结论、逐灯塔 `reachability_directions[]`）。本 crate 无代码改动。
+
+### 兼容性
+
+- **破坏性**（0.x 次版本）：消费方需同步升级 `wist-contracts` 0.25。
+
 ## [0.24.0] - 2026-12-20
 
 ### 变更
